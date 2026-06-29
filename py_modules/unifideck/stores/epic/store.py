@@ -58,6 +58,7 @@ from .install import (
     _read_legendary_install_path,
 )
 from .library import EpicLibraryReader, merge_install_status
+from .multi_title import expand_compilation
 from .updates import EpicUpdateChecker
 
 if TYPE_CHECKING:
@@ -297,7 +298,8 @@ class EpicStore(StoreBase):
         try:
             owned = await self._library.read_owned_games()
             installed = await self._library.read_installed_map()
-            return merge_install_status(owned, installed)
+            games = merge_install_status(owned, installed)
+            return _expand_multi_title(games)
         except Exception:
             logger.exception("[EpicStore] get_library failed")
             return []
@@ -378,3 +380,18 @@ class EpicStore(StoreBase):
         directory and measure it. Local file read, off the event loop.
         """
         return await asyncio.to_thread(_read_legendary_install_path, game_id)
+
+
+def _expand_multi_title(games: list[Game]) -> list[Game]:
+    """Append sub-game entries for known multi-title compilations.
+
+    For each registered compilation in the library, individual
+    ``Game`` entries are appended immediately after the parent so
+    the user can launch any sub-title directly without going through
+    the collection's broken launcher.
+    """
+    result: list[Game] = []
+    for game in games:
+        result.append(game)
+        result.extend(expand_compilation(game))
+    return result

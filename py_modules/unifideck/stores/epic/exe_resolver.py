@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from .legendary import fetch_info
+from .multi_title import REGISTRY, parse_sub_game_id
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,9 @@ class EpicExeResolver:
 
     async def resolve(self, game_id: str) -> dict[str, Any]:
         """Resolve."""
+        parsed = parse_sub_game_id(game_id)
+        if parsed:
+            return await self._resolve_sub_game(*parsed)
         info = await self._fetch_info(game_id)
         install_path = self._extract_install_path(info)
         exe = self._resolve_executable(install_path, info, game_id)
@@ -57,6 +61,40 @@ class EpicExeResolver:
             "install_path": install_path,
             "executable": exe,
             "title": title,
+        }
+
+    async def _resolve_sub_game(
+        self, parent_app_name: str, sub_key: str,
+    ) -> dict[str, Any]:
+        """Resolve a sub-game inside a multi-title compilation.
+
+        Fetches the parent's legendary info to locate the install path,
+        then builds the sub-game exe path from the registry descriptor.
+        """
+        descriptors = REGISTRY.get(parent_app_name, [])
+        desc = next((d for d in descriptors if d.key == sub_key), None)
+        if desc is None:
+            logger.warning(
+                "[epic_exe_resolver] unknown sub-game key %r in %r",
+                sub_key, parent_app_name,
+            )
+            return {"install_path": None, "executable": None, "title": sub_key}
+        info = await self._fetch_info(parent_app_name)
+        install_path = self._extract_install_path(info)
+        exe: str | None = None
+        if install_path:
+            candidate = Path(install_path) / desc.exe_rel
+            if candidate.is_file():
+                exe = str(candidate)
+            else:
+                logger.warning(
+                    "[epic_exe_resolver] sub-game exe not found on disk: %s",
+                    candidate,
+                )
+        return {
+            "install_path": install_path,
+            "executable": exe,
+            "title": desc.title,
         }
 
     async def _fetch_info(self, game_id: str) -> dict[str, Any] | None:
