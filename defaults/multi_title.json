@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "comment": "Registry of multi-title Epic Games compilations. Each key is the legendary app_name (verify with: legendary list | grep -i '<title>'). Add entries here to support new compilations — no Python changes needed.",
+  "compilations": {
+    "KingdomHearts": {
+      "comment": "KINGDOM HEARTS HD 1.5+2.5 ReMIX",
+      "sub_games": [
+        {"key": "kh1fm",   "title": "KINGDOM HEARTS Final Mix",                                        "exe_rel": "KINGDOM HEARTS Final Mix.exe"},
+        {"key": "recom",   "title": "KINGDOM HEARTS Re:Chain of Memories",                             "exe_rel": "KINGDOM HEARTS Re_Chain of Memories.exe"},
+        {"key": "kh2fm",   "title": "KINGDOM HEARTS II Final Mix",                                     "exe_rel": "KINGDOM HEARTS II Final Mix.exe"},
+        {"key": "bbsfm",   "title": "KINGDOM HEARTS Birth by Sleep Final Mix",                         "exe_rel": "KINGDOM HEARTS Birth by Sleep Final Mix.exe"},
+        {"key": "days",    "title": "KINGDOM HEARTS 358/2 Days",                                       "exe_rel": "KINGDOM HEARTS 358-2 Days.exe"},
+        {"key": "recoded", "title": "KINGDOM HEARTS Re:coded",                                         "exe_rel": "KINGDOM HEARTS Re_coded.exe"}
+      ]
+    },
+    "KingdomHearts2_8": {
+      "comment": "KINGDOM HEARTS HD 2.8 Final Chapter Prologue",
+      "sub_games": [
+        {"key": "ddd",   "title": "KINGDOM HEARTS Dream Drop Distance HD",                             "exe_rel": "KINGDOM HEARTS Dream Drop Distance HD.exe"},
+        {"key": "02bbs", "title": "KINGDOM HEARTS 0.2 Birth by Sleep -A fragmentary passage-",         "exe_rel": "KINGDOM HEARTS 0.2 Birth by Sleep -A fragmentary passage-.exe"},
+        {"key": "xbc",   "title": "KINGDOM HEARTS χ Back Cover (Movie)",                         "exe_rel": "KINGDOM HEARTS χ Back Cover (Movie).exe"}
+      ]
+    }
+  }
+}

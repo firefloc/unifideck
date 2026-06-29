@@ -6,11 +6,9 @@ launcher that ships with these titles fails under Proton because it
 re-invokes the Epic Games Launcher via a ``com.epicgames.launcher://``
 URI that doesn't exist outside of Windows.
 
-This module maintains a static registry of known compilations and
-their individual executable paths.  ``expand_compilation`` turns one
-``Game`` entry for the parent into additional ``Game`` entries — one
-per playable title — so the user can launch any sub-title directly
-from the UnifyDeck library without going through the broken launcher.
+The registry of known compilations lives in ``defaults/multi_title.json``
+at the plugin root.  Adding support for a new compilation only requires
+editing that JSON file — no Python changes needed.
 
 Finding the legendary app_name for a compilation:
   ``legendary list | grep -i "<game title>"``
@@ -18,10 +16,14 @@ Finding the legendary app_name for a compilation:
 
 from __future__ import annotations
 
+import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from unifideck.core.types.domain import Game
+
+logger = logging.getLogger(__name__)
 
 _SEP = "::"
 
@@ -35,62 +37,47 @@ class SubGameDescriptor:
     exe_rel: str  # executable path relative to the compilation install root
 
 
-#: Registry of known multi-title compilations.
-#: Keys are the legendary ``app_name`` values.
-#: Verify with: ``legendary list | grep -i "<title>"``
-REGISTRY: dict[str, list[SubGameDescriptor]] = {
-    # KINGDOM HEARTS HD 1.5+2.5 ReMIX
-    "KingdomHearts": [
-        SubGameDescriptor(
-            "kh1fm",
-            "KINGDOM HEARTS Final Mix",
-            "KINGDOM HEARTS Final Mix.exe",
-        ),
-        SubGameDescriptor(
-            "recom",
-            "KINGDOM HEARTS Re:Chain of Memories",
-            "KINGDOM HEARTS Re_Chain of Memories.exe",
-        ),
-        SubGameDescriptor(
-            "kh2fm",
-            "KINGDOM HEARTS II Final Mix",
-            "KINGDOM HEARTS II Final Mix.exe",
-        ),
-        SubGameDescriptor(
-            "bbsfm",
-            "KINGDOM HEARTS Birth by Sleep Final Mix",
-            "KINGDOM HEARTS Birth by Sleep Final Mix.exe",
-        ),
-        SubGameDescriptor(
-            "days",
-            "KINGDOM HEARTS 358/2 Days",
-            "KINGDOM HEARTS 358-2 Days.exe",
-        ),
-        SubGameDescriptor(
-            "recoded",
-            "KINGDOM HEARTS Re:coded",
-            "KINGDOM HEARTS Re_coded.exe",
-        ),
-    ],
-    # KINGDOM HEARTS HD 2.8 Final Chapter Prologue
-    "KingdomHearts2_8": [
-        SubGameDescriptor(
-            "ddd",
-            "KINGDOM HEARTS Dream Drop Distance HD",
-            "KINGDOM HEARTS Dream Drop Distance HD.exe",
-        ),
-        SubGameDescriptor(
-            "02bbs",
-            "KINGDOM HEARTS 0.2 Birth by Sleep -A fragmentary passage-",
-            "KINGDOM HEARTS 0.2 Birth by Sleep -A fragmentary passage-.exe",
-        ),
-        SubGameDescriptor(
-            "xbc",
-            "KINGDOM HEARTS χ Back Cover (Movie)",
-            "KINGDOM HEARTS χ Back Cover (Movie).exe",
-        ),
-    ],
-}
+def _load_registry() -> dict[str, list[SubGameDescriptor]]:
+    """Load the multi-title registry from ``defaults/multi_title.json``.
+
+    Returns an empty dict on any failure so a broken JSON never
+    prevents the rest of the library from loading.
+    """
+    try:
+        from unifideck.core.paths import resolve_plugin_dir
+        json_path = resolve_plugin_dir(start=Path(__file__)) / "defaults" / "multi_title.json"
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except Exception:
+        logger.warning("[multi_title] failed to load multi_title.json", exc_info=True)
+        return {}
+
+    registry: dict[str, list[SubGameDescriptor]] = {}
+    compilations = data.get("compilations") or {}
+    for app_name, entry in compilations.items():
+        if not isinstance(entry, dict):
+            continue
+        sub_games_raw = entry.get("sub_games") or []
+        descriptors: list[SubGameDescriptor] = []
+        for item in sub_games_raw:
+            if not isinstance(item, dict):
+                continue
+            key = item.get("key", "")
+            title = item.get("title", "")
+            exe_rel = item.get("exe_rel", "")
+            if key and title and exe_rel:
+                descriptors.append(SubGameDescriptor(key=key, title=title, exe_rel=exe_rel))
+        if descriptors:
+            registry[app_name] = descriptors
+
+    logger.debug(
+        "[multi_title] loaded %d compilation(s) from multi_title.json",
+        len(registry),
+    )
+    return registry
+
+
+#: Loaded once at import time from defaults/multi_title.json.
+REGISTRY: dict[str, list[SubGameDescriptor]] = _load_registry()
 
 
 def make_sub_game_id(parent_app_name: str, key: str) -> str:
